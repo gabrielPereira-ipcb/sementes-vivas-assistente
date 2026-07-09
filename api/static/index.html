@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sementes Vivas — Assistente de cultivo</title>
+  <style>
+    :root { --verde:#2E7D32; --verde-esc:#1B5E20; --verde-claro:#E8F1E4; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, system-ui, sans-serif; margin:0; background:#f6f7f4; color:#1c1c1c; }
+    .app { max-width: 440px; margin: 0 auto; min-height: 100vh; background:#fff; display:flex; flex-direction:column; }
+    header { background: var(--verde-claro); padding: 16px; }
+    header h1 { margin:0; font-size:17px; color: var(--verde-esc); }
+    header p { margin:2px 0 0; font-size:13px; color:#555; }
+    #conversa { flex:1; padding:16px; }
+    .resposta { background:#f2f5ef; border-radius:12px; padding:12px 14px; font-size:15px; line-height:1.55; margin-bottom:14px; white-space:pre-wrap; }
+    .card { display:flex; align-items:center; gap:12px; border:1px solid #e2e6dd; border-radius:12px; padding:10px; margin-bottom:8px; }
+    .card .info { flex:1; }
+    .card .nome { font-weight:600; font-size:14px; }
+    .card .preco { font-weight:600; font-size:14px; }
+    .card a { font-size:12px; color: var(--verde); text-decoration:none; }
+    form { display:flex; gap:8px; padding:12px; border-top:1px solid #eee; }
+    input { flex:1; padding:10px 12px; border:1px solid #ccc; border-radius:10px; font-size:15px; }
+    button { background: var(--verde); color:#fff; border:none; border-radius:10px; padding:0 16px; font-size:16px; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Sementes Vivas</h1>
+      <p>Assistente de cultivo</p>
+    </header>
+    <div id="conversa"></div>
+    <form id="form">
+      <input id="pergunta" placeholder="Pergunte o que quer cultivar…" autocomplete="off" />
+      <button type="submit">→</button>
+    </form>
+  </div>
+
+  <script>
+    const form = document.getElementById("form");
+    const input = document.getElementById("pergunta");
+    const conversa = document.getElementById("conversa");
+
+    let historico = [];
+
+    window.addEventListener("load", async () => {
+    conversa.innerHTML = "<div class='resposta'>…</div>";   // enquanto carrega
+    const r = await fetch("/welcome");
+    const dados = await r.json();
+    conversa.innerHTML = "<div class='resposta'>" + dados.resposta + "</div>";
+  });
+
+    form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pergunta = input.value.trim();
+  if (!pergunta) return;
+  input.value = "";
+
+  // 1) mostrar a tua pergunta (à direita)
+  conversa.insertAdjacentHTML("beforeend",
+    "<div class='pergunta'>" + pergunta + "</div>");
+
+  // 2) um "a pensar…" temporário, com um id para o encontrarmos depois
+  conversa.insertAdjacentHTML("beforeend",
+    "<div class='resposta' id='a-pensar'>A pensar…</div>");
+  conversa.scrollTop = conversa.scrollHeight;
+
+  // 3) chamar o backend
+  const r = await fetch("/ask", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pergunta, historico })
+  });
+  const dados = await r.json();
+
+  // 4) apagar o "a pensar…"
+  document.getElementById("a-pensar").remove();
+
+  // 5) montar a resposta + cartões e ACRESCENTAR ao fim
+  let html = "<div class='resposta'>" + dados.resposta + "</div>";
+  for (const p of dados.produtos) {
+    html += `
+      <div class="card">
+        <div class="info"><div class="nome">${p.nome}</div></div>
+        <div style="text-align:right">
+          <div class="preco">${p.preco}</div>
+          <a href="${p.url}" target="_blank">Ver produto →</a>
+        </div>
+      </div>`;
+  historico.push({ pergunta: pergunta, resposta: dados.resposta });
+  }
+  conversa.insertAdjacentHTML("beforeend", html);
+  conversa.scrollTop = conversa.scrollHeight;
+});
+  </script>
+</body>
+</html>
